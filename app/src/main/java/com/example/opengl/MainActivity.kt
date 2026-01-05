@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,8 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.opengl.renderer.Day01Renderer
+import com.example.opengl.renderer.Day02Renderer
 import com.example.opengl.tools.Persist
 import com.example.opengl.ui.content.Day01Content
+import com.example.opengl.ui.content.Day02Content
 import com.example.opengl.ui.theme.OpenGLTheme
 
 class MainActivity : ComponentActivity() {
@@ -41,9 +44,10 @@ class MainActivity : ComponentActivity() {
 
     val renderList: List<GLSurfaceView.Renderer> = listOf(
         Day01Renderer(),
+        Day02Renderer()
     )
 
-    val glRenderer get() = dayXPersist.flow.value.let { renderList[it - 1] }
+    var glRenderer = dayXPersist.flow.value.let { renderList[it - 1] }
     private val glView by lazy {
         GLSurfaceView(this).apply {
             // 注意最高版本为3，但需要判断设备是否支持
@@ -57,21 +61,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             OpenGLTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    val dayX by dayXPersist.flow.collectAsState()
                     AndroidView(
                         factory = { context ->
+                            glView.setRenderer(glRenderer)
                             glView
                         },
-                        update = { glView ->
-                            glView.setRenderer(glRenderer)
-                        },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = innerPadding.calculateTopPadding())
+                            .padding(top = 60.dp)
                     )
                     Box(
                         Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        val dayX by dayXPersist.flow.collectAsState()
                         Row(
                             Modifier
                                 .fillMaxWidth()
@@ -82,17 +87,22 @@ class MainActivity : ComponentActivity() {
                             List(renderList.size) { index ->
                                 Box(
                                     Modifier
-                                        .padding(horizontal = 25.dp)
+                                        .padding(horizontal = 10.dp)
                                         .size(36.dp)
-                                        .shadow(1.dp, RoundedCornerShape(5.dp))
                                         .clip(RoundedCornerShape(5.dp))
-                                        .background(Color(1.0f, 0.596f, 0.0f, 1.0f))
+                                        .shadow(1.dp, RoundedCornerShape(5.dp))
+                                        .background(
+                                            if (dayX == index + 1) Color(1.0f, 0.596f, 0.0f, 1.0f)
+                                            else Color(1.0f, 0.792f, 0.498f, 1.0f)
+                                        )
                                         .clickable {
                                             dayXPersist.value = index + 1
+                                            glRenderer = renderList[index]
+                                            recreate()
                                         }
                                 ) {
                                     Text(
-                                        "Day ${"%02d".format(dayX)}",
+                                        "Day ${"%02d".format(index + 1)}",
                                         style = TextStyle(
                                             fontSize = 10.sp,
                                             color = Color(1f, 1f, 1f, 1f)
@@ -121,6 +131,10 @@ class MainActivity : ComponentActivity() {
         when (dayX) {
             1 -> {
                 Day01Content(modifier, glView, glRenderer)
+            }
+
+            2 -> {
+                Day02Content(modifier, glView, glRenderer)
             }
         }
     }
