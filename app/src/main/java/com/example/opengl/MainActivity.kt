@@ -1,47 +1,128 @@
 package com.example.opengl
 
+import android.opengl.GLSurfaceView
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.opengl.renderer.Day01Renderer
+import com.example.opengl.tools.Persist
+import com.example.opengl.ui.content.Day01Content
 import com.example.opengl.ui.theme.OpenGLTheme
 
 class MainActivity : ComponentActivity() {
+
+    val dayXPersist = Persist("day_x", 1)
+
+    val renderList: List<GLSurfaceView.Renderer> = listOf(
+        Day01Renderer(),
+    )
+
+    val glRenderer get() = dayXPersist.flow.value.let { renderList[it - 1] }
+    private val glView by lazy {
+        GLSurfaceView(this).apply {
+            // 注意最高版本为3，但需要判断设备是否支持
+            setEGLContextClientVersion(3)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             OpenGLTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
+                    AndroidView(
+                        factory = { context ->
+                            glView
+                        },
+                        update = { glView ->
+                            glView.setRenderer(glRenderer)
+                        },
+                        modifier = Modifier.fillMaxSize(),
                     )
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        val dayX by dayXPersist.flow.collectAsState()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .background(Color(1f, 1f, 1f, 1f))
+                                .padding(vertical = 12.dp)
+                        ) {
+                            List(renderList.size) { index ->
+                                Box(
+                                    Modifier
+                                        .padding(horizontal = 25.dp)
+                                        .size(36.dp)
+                                        .shadow(1.dp, RoundedCornerShape(5.dp))
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Color(1.0f, 0.596f, 0.0f, 1.0f))
+                                        .clickable {
+                                            dayXPersist.value = index + 1
+                                        }
+                                ) {
+                                    Text(
+                                        "Day ${"%02d".format(dayX)}",
+                                        style = TextStyle(
+                                            fontSize = 10.sp,
+                                            color = Color(1f, 1f, 1f, 1f)
+                                        ),
+                                        modifier = Modifier.align(Alignment.Center)
+                                    )
+                                }
+                            }
+                        }
+
+                        CtrlContent(
+                            Modifier
+                                .padding(25.dp)
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                        )
+                    }
                 }
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    OpenGLTheme {
-        Greeting("Android")
+    @Composable
+    fun CtrlContent(modifier: Modifier) {
+        val dayX by dayXPersist.flow.collectAsState()
+        when (dayX) {
+            1 -> {
+                Day01Content(modifier, glView, glRenderer)
+            }
+        }
     }
+
 }
